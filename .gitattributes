@@ -1,0 +1,4 @@
+* text=auto
+# Scripts executed inside Linux containers must keep LF endings.
+*.sh text eol=lf
+Dockerfile text eol=lf

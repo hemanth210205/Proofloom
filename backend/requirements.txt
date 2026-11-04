@@ -1,0 +1,11 @@
+# Runtime dependencies — Phase 1 (verified to resolve with binary wheels on CPython 3.13, win_amd64 + manylinux x86_64)
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.2
+pydantic-settings==2.16.2
+email-validator==2.3.0
+sqlalchemy[asyncio]==2.1.6
+alembic==1.20.1
+psycopg[binary,pool]==3.3.7
+pyjwt==2.15.1
+pwdlib[argon2]==0.3.1

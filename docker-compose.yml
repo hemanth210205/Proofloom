@@ -1,0 +1,56 @@
+# PROOF-LOOM local stack.
+#   Dev (default):   docker compose up -d postgres        -> backend runs natively in backend/.venv
+#   Full stack:      docker compose --profile full up -d --build
+# Ollama runs on the Windows host, not in Docker (see docs/development.md).
+
+name: proofloom
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-proofloom}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-proofloom}
+    # Sized for an 8 GB laptop: small buffers, few connections.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_connections=40
+      - -c
+      - work_mem=4MB
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-test-db.sh:/docker-entrypoint-initdb.d/10-init-test-db.sh:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    profiles: ["full"]
+    build:
+      context: ./backend
+    env_file: .env
+    environment:
+      # Inside the compose network Postgres is reachable by service name on 5432.
+      PL_DB__URL: postgresql+psycopg://${POSTGRES_USER:-proofloom}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proofloom}
+      PL_LLM__BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+
+volumes:
+  pgdata:
