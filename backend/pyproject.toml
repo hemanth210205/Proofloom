@@ -12,8 +12,9 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 markers = [
     "integration: requires a running PostgreSQL test database",
+    "live: loads the real local Ollama model (~2 GB RAM); opt-in via `pytest -m live`",
 ]
-addopts = "-ra"
+addopts = "-ra -m 'not live'"
 
 [tool.ruff]
 line-length = 100

@@ -37,3 +37,11 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     409: {"model": ErrorResponse},
     422: {"model": ErrorResponse},
 }
+
+# For routes that call the LLM (see core/errors.py _LLM_HTTP_STATUS). Merge with ERROR_RESPONSES.
+LLM_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    500: {"model": ErrorResponse},
+    502: {"model": ErrorResponse},
+    503: {"model": ErrorResponse},
+    504: {"model": ErrorResponse},
+}

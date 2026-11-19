@@ -23,8 +23,22 @@ _EMPTY_JSON = sa.text("'{}'::jsonb")
 
 
 class AgentRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One attempt of one logical agent execution (plan v6 §4).
+
+    ``execution_key = "{scope}:a{attempt}"`` is unique per job, and ``node_name`` holds the
+    scope. A running attempt holds a lease: ``lease_token`` and ``lease_expires_at`` are both set
+    or both NULL, and expiry is compared with the database's ``clock_timestamp()``.
+    ``execution_key`` is nullable only so that rows written before migration 0003 need no
+    invented keys.
+    """
+
     __tablename__ = "agent_runs"
-    __table_args__ = (sa.Index("ix_agent_runs_job_started", "job_id", "started_at"),)
+    __table_args__ = (
+        sa.Index("ix_agent_runs_job_started", "job_id", "started_at"),
+        sa.UniqueConstraint("job_id", "execution_key"),
+        sa.CheckConstraint("(lease_token IS NULL) = (lease_expires_at IS NULL)",
+                           name="lease_pair"),
+    )
 
     job_id: Mapped[uuid.UUID] = mapped_column(
         sa.ForeignKey("research_jobs.id", ondelete="CASCADE"), nullable=False
@@ -34,6 +48,9 @@ class AgentRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     agent_name: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     node_name: Mapped[str | None] = mapped_column(sa.String(64))
+    execution_key: Mapped[str | None] = mapped_column(sa.String(200))
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(sa.Uuid)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     status: Mapped[AgentRunStatus] = mapped_column(
         str_enum(AgentRunStatus, "agent_run_status"),
         nullable=False,

@@ -9,3 +9,18 @@ alembic==1.20.1
 psycopg[binary,pool]==3.3.7
 pyjwt==2.15.1
 pwdlib[argon2]==0.3.1
+# Phase 2: HTTP client for the Ollama provider (moved from requirements-dev.txt, same pin)
+httpx==0.28.1
+# Phase 3: explicit pin of httpx's existing transport dependency. The SSRF-safe fetcher relies on
+# httpcore's network-backend, TLS-hostname and request-write behaviour (tools/net_guard.py);
+# upgrading requires re-reviewing that boundary (guarded by tests/unit/test_safe_transport.py).
+httpcore==1.0.9
+# Phase 3 Stage 3: main-content extraction from fetched HTML (tools/extract.py). Never used to
+# fetch: it only receives bytes from SafeFetcher.
+trafilatura==2.3.1
+# Phase 3 Stage 4: DuckDuckGo search adapter (search/ddgs_provider.py), URL discovery only. No
+# extras. primp is ddgs' own HTTP client (Rust); pinned exactly because it is a separate network
+# stack outside the Stage 2 guard. The adapter stays refused (AUDITED_DDGS_VERSIONS) until the
+# audit findings in docs/development.md are resolved; upgrading either requires a new audit.
+ddgs==9.16.1
+primp==2.0.1

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from proofloom import __version__
-from proofloom.api.deps import get_database
+from proofloom.api.deps import LLMDep, get_database
 from proofloom.database.session import Database
 
 logger = logging.getLogger(__name__)
@@ -36,4 +36,24 @@ async def ready(db: Database = Depends(get_database)) -> JSONResponse:  # noqa: 
     return JSONResponse(
         status_code=200 if ok else 503,
         content={"status": "ready" if ok else "not_ready", "checks": checks},
+    )
+
+
+@router.get("/llm")
+async def llm_health(llm: LLMDep) -> JSONResponse:
+    """LLM provider state, independent of /ready. Never loads the model.
+
+    status: unavailable | model_not_installed (503) | installed | loaded (200).
+    Deliberately minimal: no base URL, no error text (details are logged server-side).
+    """
+    health = await llm.health()
+    return JSONResponse(
+        status_code=200 if health.status.usable else 503,
+        content={
+            "status": health.status.value,
+            "provider": health.provider,
+            "model": {"name": health.model, "installed": health.installed,
+                      "loaded": health.loaded},
+            "version": health.version,
+        },
     )

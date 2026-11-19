@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -12,7 +13,11 @@ from typing import Any
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 REDACTED = "[REDACTED]"
-_SENSITIVE_KEY_PARTS = ("password", "secret", "token", "authorization", "api_key", "apikey")
+# Redacted wherever they appear in a key (e.g. ``jwt_secret``, ``new_password``).
+_SENSITIVE_SUBSTRINGS = ("password", "secret", "authorization", "api_key", "apikey")
+# "token" is matched as a word, not a substring: ``access_token``, ``accessToken`` and
+# ``csrf-token`` are credentials, but ``prompt_tokens`` / ``tokens_used`` are counts.
+_KEY_WORD_SPLIT = re.compile(r"[^a-z0-9]+")
 
 # Attributes present on every LogRecord; anything else was passed via ``extra=``.
 _STANDARD_ATTRS = frozenset(
@@ -23,7 +28,9 @@ _STANDARD_ATTRS = frozenset(
 
 def _is_sensitive(key: str) -> bool:
     lowered = key.lower()
-    return any(part in lowered for part in _SENSITIVE_KEY_PARTS)
+    if any(part in lowered for part in _SENSITIVE_SUBSTRINGS):
+        return True
+    return "token" in _KEY_WORD_SPLIT.split(lowered) or lowered.endswith("token")
 
 
 def redact(value: Any) -> Any:

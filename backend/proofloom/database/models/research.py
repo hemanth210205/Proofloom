@@ -74,6 +74,8 @@ class ResearchTask(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         # Guarantees the same question is never executed twice in the same iteration.
         sa.UniqueConstraint("job_id", "question_key", "iteration"),
+        # Target of composite FKs (task_sources) that prove a task belongs to the stated job.
+        sa.UniqueConstraint("id", "job_id"),
     )
 
     job_id: Mapped[uuid.UUID] = mapped_column(

@@ -22,6 +22,17 @@ class TaskStatus(StrEnum):
     SKIPPED = "skipped"
 
 
+class TaskSourceStatus(StrEnum):
+    """What happened to one candidate URL within one research task."""
+
+    CANDIDATE = "candidate"   # returned by search, not processed yet
+    FETCHED = "fetched"       # fetched and extracted now (requires source_id)
+    CACHED = "cached"         # reused a stored, fresh source without fetching (requires source_id)
+    DUPLICATE = "duplicate"   # same URL/content as another candidate of this task
+    REJECTED = "rejected"     # policy decision (robots, SSRF block, low relevance, ...)
+    FAILED = "failed"         # technical failure (timeout, HTTP error, extraction empty, ...)
+
+
 class SourceType(StrEnum):
     ARTICLE = "article"
     NEWS = "news"

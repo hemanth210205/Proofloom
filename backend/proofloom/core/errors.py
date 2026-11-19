@@ -13,6 +13,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from proofloom.llm.errors import LLMError, classify
+
 logger = logging.getLogger(__name__)
 
 
@@ -103,6 +105,42 @@ async def _validation_error_handler(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
+# HTTP status per public LLM error code (proofloom.llm.errors.classify). A stable API contract.
+_LLM_HTTP_STATUS: dict[str, int] = {
+    "llm_unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "llm_model_not_installed": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "llm_busy": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "llm_resources": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "llm_timeout": status.HTTP_504_GATEWAY_TIMEOUT,
+    "input_too_large": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "llm_bad_output": status.HTTP_502_BAD_GATEWAY,
+    "llm_misconfigured": status.HTTP_502_BAD_GATEWAY,
+    "llm_schema_rejected": status.HTTP_500_INTERNAL_SERVER_ERROR,
+    "llm_provider_error": status.HTTP_502_BAD_GATEWAY,
+    "llm_error": status.HTTP_502_BAD_GATEWAY,
+}
+LLM_BUSY_RETRY_AFTER_SECONDS = 5
+
+
+async def _llm_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Content-free response: fixed message, stable code, internal reason. The exception text
+    (which may hold provider output) and ``last_output`` never reach the client or the log."""
+    assert isinstance(exc, LLMError)
+    info = classify(exc)
+    logger.warning("llm error", extra={
+        "path": request.url.path, "code": info.code, "reason": exc.reason,
+        "error_type": type(exc).__name__})
+    headers = (
+        {"Retry-After": str(LLM_BUSY_RETRY_AFTER_SECONDS)} if info.code == "llm_busy" else None
+    )
+    return JSONResponse(
+        status_code=_LLM_HTTP_STATUS.get(info.code, status.HTTP_502_BAD_GATEWAY),
+        content=error_body(info.code, info.message,
+                           {"reason": exc.reason, "retryable": info.retryable}),
+        headers=headers,
+    )
+
+
 async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("unhandled error", extra={"path": request.url.path})
     return JSONResponse(
@@ -115,4 +153,5 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error_handler)
     app.add_exception_handler(StarletteHTTPException, _http_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
+    app.add_exception_handler(LLMError, _llm_error_handler)  # before the catch-all
     app.add_exception_handler(Exception, _unhandled_error_handler)

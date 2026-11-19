@@ -1,0 +1,63 @@
+{
+  "query": "solar panel efficiency 2026",
+  "number_of_results": 0,
+  "results": [
+    {
+      "url": "https://www.energy-research.example/solar/efficiency-2026",
+      "title": "Solar panel efficiency in 2026",
+      "content": "Commercial modules passed 24 percent average efficiency.",
+      "engine": "duckduckgo",
+      "engines": ["duckduckgo", "brave"],
+      "positions": [1, 2],
+      "score": 4.0,
+      "category": "general"
+    },
+    {
+      "url": "https://www.energy-research.example/solar/efficiency-2026?utm_source=searxng#top",
+      "title": "Solar panel efficiency in 2026 (duplicate)",
+      "content": "Same page with tracking parameters.",
+      "engine": "brave",
+      "score": 2.0
+    },
+    {
+      "url": "http://169.254.169.254/latest/meta-data/",
+      "title": "Injected metadata endpoint",
+      "content": "Must be rejected before any fetch.",
+      "engine": "malicious"
+    },
+    {
+      "url": "file:///etc/passwd",
+      "title": "Local file",
+      "content": "",
+      "engine": "malicious"
+    },
+    {
+      "title": "Item without a URL",
+      "content": "Malformed item.",
+      "engine": "broken"
+    },
+    "not-an-object",
+    {
+      "url": "http://127.0.0.1:8888/preferences",
+      "title": "The SearXNG instance itself",
+      "engine": "internal"
+    },
+    {
+      "url": "https://docs.pv-standards.example/en/modules/efficiency",
+      "title": "  Module efficiency\u202E standards  ",
+      "content": "IEC test conditions\u0000 and rating.",
+      "engine": "wikipedia"
+    },
+    {
+      "url": "https://news.example/2026/solar-record",
+      "title": 42,
+      "content": null,
+      "engine": "bing news"
+    }
+  ],
+  "answers": [],
+  "corrections": [],
+  "infoboxes": [],
+  "suggestions": [],
+  "unresponsive_engines": [["google", "timeout"]]
+}

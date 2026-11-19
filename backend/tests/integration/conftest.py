@@ -20,7 +20,8 @@ from alembic.config import Config
 from dotenv import dotenv_values
 from sqlalchemy.engine import make_url
 
-from proofloom.core.config import REPO_ROOT
+from proofloom.core.config import REPO_ROOT, get_settings
+from proofloom.database.session import Database
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -82,3 +83,26 @@ async def clean_db(migrated_db: str, psycopg_url: str) -> AsyncIterator[str]:
             "RESTART IDENTITY CASCADE"
         )
     yield migrated_db
+
+
+@pytest.fixture
+async def pg(clean_db: str, psycopg_url: str) -> AsyncIterator[psycopg.AsyncConnection]:
+    """A psycopg connection for seeding/inspecting (Phase 4 tests). These tests COMMIT rows,
+    so the tables are truncated afterwards too."""
+    async with await psycopg.AsyncConnection.connect(psycopg_url) as conn:
+        yield conn
+    async with await psycopg.AsyncConnection.connect(psycopg_url, autocommit=True) as conn:
+        await conn.execute(
+            "TRUNCATE users, audit_logs, research_projects, research_jobs, sources "
+            "RESTART IDENTITY CASCADE"
+        )
+
+
+@pytest.fixture
+async def database(clean_db: str) -> AsyncIterator[Database]:
+    """The application's async engine/session factory on the test database."""
+    db = Database(get_settings().db, url=clean_db)
+    try:
+        yield db
+    finally:
+        await db.dispose()
