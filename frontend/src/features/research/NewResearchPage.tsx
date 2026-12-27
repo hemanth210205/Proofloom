@@ -82,12 +82,12 @@ export default function NewResearchPage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 md:px-8 lg:grid-cols-[1fr_320px]">
       <div>
-        <header className="mb-6">
+        <header className="mb-7 border-b border-line pb-6">
           <p className="label">New research</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="mt-2 font-serif text-[28px] font-medium tracking-[-0.02em] text-ink md:text-[32px]">
             What should Proof-Loom investigate?
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-muted">
+          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
             The Planner proposes research questions for you to approve before any source is
             fetched.
           </p>

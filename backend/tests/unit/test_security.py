@@ -1,8 +1,11 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import SecretStr
 
 from proofloom.core.config import AuthSettings
@@ -11,6 +14,7 @@ from proofloom.core.security import (
     create_access_token,
     decode_access_token,
     hash_password,
+    verify_google_id_token,
     verify_password,
 )
 
@@ -78,3 +82,58 @@ def test_wrong_token_type_rejected() -> None:
 def test_garbage_token_rejected() -> None:
     with pytest.raises(InvalidTokenError):
         decode_access_token("not-a-jwt", SETTINGS)
+
+
+def _rsa_pair() -> tuple[Any, Any]:
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return priv, priv.public_key()
+
+
+def _fake_jwk_client(public_key: Any) -> Any:
+    return SimpleNamespace(get_signing_key_from_jwt=lambda _tok: SimpleNamespace(key=public_key))
+
+
+def test_verify_google_id_token_valid() -> None:
+    priv, pub = _rsa_pair()
+    now = datetime.now(UTC)
+    token = jwt.encode(
+        {
+            "sub": "google-sub-123",
+            "email": "Ada@Example.COM",
+            "email_verified": True,
+            "name": "Ada Lovelace",
+            "iss": "https://accounts.google.com",
+            "aud": "my-client-id",
+            "iat": now,
+            "exp": now + timedelta(minutes=5),
+        },
+        priv,
+        algorithm="RS256",
+    )
+    claims = verify_google_id_token(token, "my-client-id", jwk_client=_fake_jwk_client(pub))
+    assert claims.sub == "google-sub-123"
+    assert claims.email == "ada@example.com"
+    assert claims.name == "Ada Lovelace"
+
+
+@pytest.mark.parametrize("override", [
+    {"email_verified": False},
+    {"aud": "wrong-client-id"},
+    {"iss": "https://evil.example"},
+])
+def test_verify_google_id_token_rejects_invalid_claims(override: dict[str, Any]) -> None:
+    priv, pub = _rsa_pair()
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": "google-sub-123",
+        "email": "ada@example.com",
+        "email_verified": True,
+        "iss": "https://accounts.google.com",
+        "aud": "my-client-id",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    payload.update(override)
+    token = jwt.encode(payload, priv, algorithm="RS256")
+    with pytest.raises(InvalidTokenError):
+        verify_google_id_token(token, "my-client-id", jwk_client=_fake_jwk_client(pub))

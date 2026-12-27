@@ -83,11 +83,11 @@ from proofloom.tools.text import normalise_inline
 AGENT = "writer"
 # Structural output caps (part of each per-call schema, so of the grammar too).
 MAX_TITLE_CHARS = 200
-MAX_SENTENCE_CHARS = 400
+MAX_SENTENCE_CHARS = 500
 MAX_REFS_PER_SENTENCE = 6
-MAX_SENTENCES_PER_PARAGRAPH = 6
-MAX_PARAGRAPHS_PER_SECTION = 3
-MAX_SUMMARY_PARAGRAPHS = 2
+MAX_SENTENCES_PER_PARAGRAPH = 8
+MAX_PARAGRAPHS_PER_SECTION = 4
+MAX_SUMMARY_PARAGRAPHS = 3
 OMITTED_NOTICE = "Some findings were omitted to fit the model context."
 CONFLICT_PREFIX = "Conflicting evidence: "
 FEEDBACK_PREFIX = "Conflicting evidence (identified in review): "

@@ -1,5 +1,5 @@
-import { Download, FileText, History, ListTree, Scale, Library } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, Download, FileSpreadsheet, FileText, History, Library, ListTree, Printer, Scale } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { usePageCrumbs } from "@/components/layout/pageContext";
@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/ui/styles";
 import { ApprovalBadge } from "@/components/ui/status";
 import { CriticPanel } from "@/features/critic/CriticPanel";
 import { ReportContent } from "@/features/reports/ReportContent";
+import { exportExcel, exportMarkdown, printReport } from "@/lib/exportReport";
 import { citationOrder, outline } from "@/lib/report";
 import { SourcesPanel } from "@/features/reports/SourcesPanel";
 import {
@@ -65,13 +66,71 @@ function RevisionList({ revisions, current, selected, onSelect }: {
   );
 }
 
-function download(filename: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+function ExportMenu({ version, revision, citations, topic }: {
+  version: number; revision: NonNullable<ReturnType<typeof useRevision>["data"]>;
+  citations: NonNullable<ReturnType<typeof useCitations>["data"]>; topic: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function runAndClose(action: () => void) {
+    setOpen(false);
+    action();
+  }
+
+  return (
+    <div ref={ref} className="relative print:hidden">
+      <button type="button" className={buttonClass("secondary", "sm")}
+              aria-haspopup="menu" aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}>
+        <Download className="size-3.5" />Export<ChevronDown className={cx("size-3.5 transition-transform",
+                                                                          open && "rotate-180")} />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Export options"
+             className="absolute right-0 z-20 mt-1.5 w-48 rounded-md border border-line bg-overlay p-1 shadow-pop">
+          {revision.markdown && (
+            <button type="button" role="menuitem"
+                    onClick={() => runAndClose(() => exportMarkdown(version, revision.markdown!))}
+                    className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs text-ink-soft hover:bg-raised hover:text-ink">
+              <FileText className="size-3.5 text-muted" />Markdown (.md)
+            </button>
+          )}
+          <button type="button" role="menuitem"
+                  onClick={() => runAndClose(() => exportExcel(revision, citations, topic))}
+                  className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs text-ink-soft hover:bg-raised hover:text-ink">
+            <FileSpreadsheet className="size-3.5 text-muted" />Excel (.csv)
+          </button>
+          <button type="button" role="menuitem"
+                  onClick={() => runAndClose(() => printReport(revision, citations, topic))}
+                  className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs text-ink-soft hover:bg-raised hover:text-ink">
+            <Download className="size-3.5 text-muted" />PDF (.pdf)
+          </button>
+          <button type="button" role="menuitem"
+                  onClick={() => runAndClose(() => printReport(revision, citations, topic))}
+                  className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs text-ink-soft hover:bg-raised hover:text-ink">
+            <Printer className="size-3.5 text-muted" />Print
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function ReportPage() {
@@ -149,11 +208,9 @@ export default function ReportPage() {
             {/* authoritative: GET /reports/{id}/approval (approval_state), never a stored status */}
             {approval.data ? <ApprovalBadge state={approval.data} withDetail />
                            : <Skeleton className="h-5 w-32" />}
-            {revision.data?.markdown && (
-              <button type="button" className={buttonClass("secondary", "sm")}
-                      onClick={() => download(`report-v${version}.md`, revision.data!.markdown!)}>
-                <Download className="size-3.5" />Export Markdown
-              </button>
+            {revision.data && version !== null && (
+              <ExportMenu version={version} revision={revision.data}
+                          citations={citations.data ?? []} topic={r.topic} />
             )}
           </div>
         </div>
@@ -167,8 +224,8 @@ export default function ReportPage() {
         )}
       </header>
 
-      <div className="mx-auto grid w-full max-w-[1400px] flex-1 gap-0 lg:grid-cols-[220px_minmax(0,1fr)_380px]">
-        <nav aria-label="Report sections" className="hidden border-r border-line px-4 py-6 lg:block">
+      <div className="mx-auto grid w-full max-w-[1400px] flex-1 gap-0 lg:grid-cols-[220px_minmax(0,1fr)_380px] print:block">
+        <nav aria-label="Report sections" className="hidden border-r border-line px-4 py-6 lg:block print:hidden">
           <p className="label mb-2 flex items-center gap-1.5"><ListTree className="size-3.5" />Contents</p>
           {revision.data && (
             <ul className="sticky top-4 space-y-0.5">
@@ -191,7 +248,7 @@ export default function ReportPage() {
                            active={active} onCite={openCitation} />
           )}
         </main>
-        <aside className="border-t border-line lg:border-l lg:border-t-0">
+        <aside className="border-t border-line lg:border-l lg:border-t-0 print:hidden">
           <div className="sticky top-0 flex max-h-screen flex-col">
             <div role="tablist" aria-label="Report panels" className="flex border-b border-line px-2">
               {tabs.map(({ id, label, icon: Icon, count }) => (

@@ -46,7 +46,7 @@ import importlib.metadata
 import importlib.util
 import logging
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
@@ -80,6 +80,75 @@ PROXY_ENV_VARS: tuple[str, ...] = (
 
 NO_RESULTS_MESSAGE = "No results found."
 _MISMATCH = "ddgs_internal_mismatch"
+_MAX_INSPECT_BODY_CHARS = 4096
+_RATE_LIMIT_BODY_MARKERS = ("too many requests", "rate limit", "ratelimit")
+
+
+@dataclass(frozen=True, slots=True)
+class _ObservedResponse:
+    status_code: int
+    headers: dict[str, str]
+    body_snippet: str
+
+
+def _extract_headers(resp: Any) -> dict[str, str]:
+    raw = getattr(resp, "headers", None)
+    if raw is None:
+        raw = getattr(getattr(resp, "_resp", None), "headers", None)
+    if not isinstance(raw, Mapping):
+        return {}
+    out: dict[str, str] = {}
+    for k, v in raw.items():
+        if isinstance(k, str) and isinstance(v, str):
+            out[k.lower()] = v[:256]
+    return out
+
+
+def _attach_observer(http_client: Any) -> Callable[[], _ObservedResponse | None]:
+    """Wrap ``http_client.request`` on this single per-call instance to observe HTTP status,
+    headers and a bounded body snippet without altering ddgs's security or return contract."""
+    orig_request = getattr(http_client, "request", None)
+    if not callable(orig_request):
+        return lambda: None
+    observed: list[_ObservedResponse] = []
+
+    def tracked_request(*args: Any, **kwargs: Any) -> Any:
+        resp = orig_request(*args, **kwargs)
+        status = getattr(resp, "status_code", None)
+        if isinstance(status, int):
+            text = getattr(resp, "text", None)
+            snippet = text[:_MAX_INSPECT_BODY_CHARS] if isinstance(text, str) else ""
+            observed.append(_ObservedResponse(
+                status_code=status,
+                headers=_extract_headers(resp),
+                body_snippet=snippet,
+            ))
+        return resp
+
+    http_client.request = tracked_request
+    return lambda: observed[-1] if observed else None
+
+
+def _classify_non_200(obs: _ObservedResponse) -> SearchError:
+    """Map an observed non-200 HTTP response from duckduckgo to an explicit SearchError."""
+    status = obs.status_code
+    if status == 429:
+        return SearchRateLimitedError("rate_limited", status=status, retryable=True)
+    if 500 <= status < 600:
+        return SearchProviderError("http_5xx", status=status, retryable=True)
+    if status == 202:
+        headers = obs.headers
+        body_lower = obs.body_snippet.lower()
+        if ("retry-after" in headers
+                or headers.get("x-ratelimit-remaining") == "0"
+                or any(m in body_lower for m in _RATE_LIMIT_BODY_MARKERS)):
+            return SearchRateLimitedError("rate_limited", status=status, retryable=True)
+        return SearchProviderError("blocked_challenge", status=status, retryable=False)
+    if 300 <= status < 400:
+        return SearchProviderError("redirect", status=status, retryable=False)
+    if status == 403:
+        return SearchProviderError("http_forbidden", status=status, retryable=False)
+    return SearchProviderError("http_error", status=status, retryable=False)
 
 
 def proxy_env_vars_set(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
@@ -266,6 +335,7 @@ class DdgsProvider:
         refuse_proxy_env()
         binding = self._binding if self._binding is not None else load_ddgs_binding()
         hardened = harden_client(binding, self.backend, timeout=self.client_timeout)
+        observe = _attach_observer(hardened.engine.http_client)
         refuse_proxy_env()
         try:
             results = hardened.client.text(
@@ -274,8 +344,23 @@ class DdgsProvider:
         except Exception as exc:
             if type(exc) is not binding.error_cls or exc.args != (NO_RESULTS_MESSAGE,):
                 raise
-            results = []          # ambiguous: genuine empty result OR non-200 (rate limit)
+            _verify(hardened)
+            obs = observe()
+            if obs is not None and obs.status_code != 200:
+                mapped = _classify_non_200(obs)
+                logger.warning("ddgs non-200 response", extra={
+                    "provider": self.name, "http_status": obs.status_code,
+                    "reason": mapped.reason, "retryable": mapped.retryable})
+                raise mapped from None
+            results = []          # genuine HTTP 200 empty search result (or fake binding)
         _verify(hardened)         # state changed during the call: discard the results
+        obs = observe()
+        if not results and obs is not None and obs.status_code != 200:
+            mapped = _classify_non_200(obs)
+            logger.warning("ddgs non-200 response", extra={
+                "provider": self.name, "http_status": obs.status_code,
+                "reason": mapped.reason, "retryable": mapped.retryable})
+            raise mapped from None
         return results
 
     # ------------------------------------------------------------ event-loop side

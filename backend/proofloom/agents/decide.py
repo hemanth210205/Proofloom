@@ -50,7 +50,10 @@ SEVERITY: dict[str, Severity] = {
     **dict.fromkeys(("unsupported_claim", "conflicting_claim", "unverified_claim",
                      "unanswered_question", "uncited_statement",
                      # Phase 4.8 extension (agents.conflicts): deterministic evidence conflicts
-                     "one_sided_conflict", "undisclosed_conflict"), Severity.MAJOR),
+                     "one_sided_conflict", "undisclosed_conflict",
+                     # Publication quality gates (agents.quality): block FAQ-style approvals
+                     "faq_style_headings", "insufficient_depth", "missing_summary"),
+                    Severity.MAJOR),
     **dict.fromkeys(("acknowledged_gap", "partial_claim", "duplicate_sentence",
                      "section_too_long", "source_changed_since_evidence", "provenance_unknown",
                      "acknowledged_conflict"),

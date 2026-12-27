@@ -1,0 +1,12 @@
+# Local development SearXNG configuration for Proof-Loom.
+# Enables JSON output required by backend/proofloom/search/searxng.py.
+use_default_settings: true
+
+server:
+  secret_key: "local-dev-only-searxng-secret-key"
+  limiter: false
+
+search:
+  formats:
+    - html
+    - json

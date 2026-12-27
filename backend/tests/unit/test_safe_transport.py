@@ -73,6 +73,7 @@ ALLOWED_IMPORTS = {
     "tools/robots.py": {"httpx"},                                  # httpx.URL type only
     "tools/urls.py": {"httpx"},                                    # URL parsing only
     "llm/ollama.py": {"httpx"},                                    # local LLM endpoint
+    "llm/gemini.py": {"httpx"},                                    # Gemini API endpoint
     # Stage 4: the operator-configured SearXNG endpoint only (fixed URL, trust_env=False, no
     # redirects, byte cap). Never fetches result pages; see tests/unit/test_search_boundaries.py.
     "search/searxng.py": {"httpx"},
@@ -141,7 +142,7 @@ def test_only_http_client_is_the_local_llm_client() -> None:
                 assert isinstance(trust, ast.Constant) and trust.value is False, rel
                 clients.append(rel)
     # Both are operator-configured endpoints; neither ever receives an untrusted URL.
-    assert clients == ["llm/ollama.py", "search/searxng.py"]
+    assert clients == ["llm/gemini.py", "llm/ollama.py", "search/searxng.py"]
 
 
 def test_only_safe_transport_accepted() -> None:

@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CriticPanel } from "@/features/critic/CriticPanel";
 import ReportPage from "@/features/reports/ReportPage";
@@ -122,6 +122,46 @@ describe("report workspace", () => {
     // revision 1's snapshot only has T1-E1; its sentence cites T1-E1 → resolvable
     await screen.findByText("First draft sentence.");
     expect(screen.queryByText(/\[\?/)).not.toBeInTheDocument();
+  });
+
+  it("provides an export dropdown with Markdown, Excel, PDF and Print options", async () => {
+    signIn();
+    reportApi();
+    const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
+    const revokeUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    try {
+      renderApp(<ReportPage />, { route: "/reports/r1", path: "/reports/:reportId" });
+      await screen.findByRole("article");
+
+      await userEvent.click(screen.getByRole("button", { name: /^export$/i }));
+      const menu = screen.getByRole("menu", { name: /export options/i });
+      expect(within(menu).getByRole("menuitem", { name: /markdown/i })).toBeInTheDocument();
+      expect(within(menu).getByRole("menuitem", { name: /excel/i })).toBeInTheDocument();
+      expect(within(menu).getByRole("menuitem", { name: /pdf/i })).toBeInTheDocument();
+      expect(within(menu).getByRole("menuitem", { name: /print/i })).toBeInTheDocument();
+
+      await userEvent.click(within(menu).getByRole("menuitem", { name: /excel/i }));
+      expect(createUrl).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(screen.getByRole("button", { name: /^export$/i }));
+      await userEvent.click(screen.getByRole("menuitem", { name: /pdf/i }));
+      await userEvent.click(screen.getByRole("button", { name: /^export$/i }));
+      await userEvent.click(screen.getByRole("menuitem", { name: /print/i }));
+      const iframes = document.querySelectorAll<HTMLIFrameElement>('iframe[aria-hidden="true"]');
+      expect(iframes.length).toBeGreaterThanOrEqual(2);
+      const html = iframes[0]?.contentDocument?.documentElement.innerHTML ?? "";
+      expect(html).toContain("Table of Contents");
+      expect(html).toContain("Research Methodology");
+      expect(html).toContain("Comparative Evidence Matrix");
+      expect(html).toContain("References");
+      iframes.forEach((el) => el.remove());
+    } finally {
+      createUrl.mockRestore();
+      revokeUrl.mockRestore();
+      clickSpy.mockRestore();
+    }
   });
 });
 

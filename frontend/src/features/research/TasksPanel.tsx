@@ -19,6 +19,22 @@ function counts(sources: TaskSourceInfo[]) {
   return { found: sources.length, fetched, evidence };
 }
 
+const FAILURE_MESSAGES: Record<string, string> = {
+  search_blocked_challenge: "Search provider blocked or challenged the request.",
+  search_rate_limited: "Search provider rate-limited the request.",
+  search_http_5xx: "Search provider returned a server error.",
+  search_http_forbidden: "Search provider refused the request.",
+  search_timeout: "Search timed out before results were returned.",
+  no_search_results: "Search returned no results.",
+  no_usable_sources: "No usable sources could be extracted.",
+  task_deadline: "Task exceeded its time limit.",
+};
+
+function taskFailureMessage(reason: string | null | undefined): string {
+  if (!reason) return "Task failed without recording sources.";
+  return FAILURE_MESSAGES[reason] ?? `${humanize(reason)}.`;
+}
+
 function TaskRow({ task, index }: { task: TaskInfo; index: number }) {
   const [open, setOpen] = useState(false);
   const c = counts(task.sources);
@@ -35,6 +51,9 @@ function TaskRow({ task, index }: { task: TaskInfo; index: number }) {
             <span>{c.fetched} fetched</span>
             <span>{c.evidence} evidence passages</span>
             {problems.length > 0 && <span className="text-warn">{problems.length} not usable</span>}
+            {task.status === "failed" && task.error_reason && (
+              <span className="text-bad">{humanize(task.error_reason)}</span>
+            )}
           </span>
         </span>
         <Badge tone={TASK_TONE[task.status] ?? "neutral"} pulse={task.status === "running"}>
@@ -45,7 +64,12 @@ function TaskRow({ task, index }: { task: TaskInfo; index: number }) {
       {open && (
         <ul className="border-t border-line">
           {task.sources.length === 0 && (
-            <li className="px-3 py-3 text-xs text-muted">No sources recorded yet.</li>
+            <li className={cx("px-3 py-3 text-xs",
+                              task.status === "failed" ? "text-bad" : "text-muted")}>
+              {task.status === "failed"
+                ? taskFailureMessage(task.error_reason)
+                : "No sources recorded yet."}
+            </li>
           )}
           {task.sources.map((s) => (
             <li key={`${s.url}-${s.search_rank}`} className="flex items-center gap-3 border-b

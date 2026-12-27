@@ -49,6 +49,15 @@ class AuthSettings(BaseModel):
     jwt_secret: SecretStr | None = None
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = Field(default=60, ge=1, le=24 * 60)
+    google_client_id: str | None = None
+
+    @field_validator("google_client_id")
+    @classmethod
+    def _clean_google_client_id(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        return v or None
 
 
 # Ollama parses a string keep_alive with Go's time.ParseDuration (api/types.go
@@ -60,6 +69,7 @@ _KEEP_ALIVE_PATTERN = r"^(0|-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+)$"
 class LLMSettings(BaseModel):
     provider: str = "ollama"
     base_url: str = "http://127.0.0.1:11434"
+    api_key: SecretStr | None = None
     chat_model: str = "qwen3:1.7b"
     embedding_model: str = "nomic-embed-text:v1.5"
     reranker_enabled: bool = False

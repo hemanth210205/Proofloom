@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 
@@ -16,6 +17,7 @@ from proofloom.core.security import (
     create_access_token,
     decode_access_token,
     hash_password,
+    verify_google_id_token,
     verify_password,
 )
 from proofloom.database.models import User
@@ -78,6 +80,61 @@ class AuthService:
         await self.audit.record(
             "auth.login", actor_user_id=user.id, target_type="user", target_id=user.id,
             ip_address=ip,
+        )
+        await self.session.commit()
+        return create_access_token(user.id, self.settings)
+
+    async def login_with_google(self, *, credential: str, ip: str | None) -> AccessToken:
+        if not self.settings.google_client_id:
+            raise AuthenticationError("Google sign-in is not configured")
+        try:
+            claims = await asyncio.to_thread(
+                verify_google_id_token, credential, self.settings.google_client_id
+            )
+        except InvalidTokenError as exc:
+            await self.audit.record("auth.google_failed", ip_address=ip)
+            await self.session.commit()
+            raise AuthenticationError("Invalid Google credential") from exc
+
+        user = await self.users.get_by_google_sub(claims.sub)
+        if user is None:
+            user = await self.users.get_by_email(claims.email)
+            if user is not None:
+                if user.google_sub is not None and user.google_sub != claims.sub:
+                    raise AuthenticationError("Account is linked to a different Google identity")
+                user.google_sub = claims.sub
+                if user.display_name is None and claims.name is not None:
+                    user.display_name = claims.name
+            else:
+                user = User(
+                    email=claims.email,
+                    password_hash=None,
+                    google_sub=claims.sub,
+                    display_name=claims.name,
+                    is_active=True,
+                )
+                try:
+                    await self.users.add(user)
+                    await self.audit.record(
+                        "auth.register_google", actor_user_id=user.id, target_type="user",
+                        target_id=user.id, ip_address=ip,
+                    )
+                except IntegrityError as exc:
+                    await self.session.rollback()
+                    raise AuthenticationError("Could not sign in with Google") from exc
+
+        if not user.is_active:
+            await self.audit.record(
+                "auth.login_failed", actor_user_id=user.id, target_type="user",
+                target_id=user.id, ip_address=ip,
+            )
+            await self.session.commit()
+            raise AuthenticationError(_INVALID_CREDENTIALS)
+
+        user.last_login_at = datetime.now(UTC)
+        await self.audit.record(
+            "auth.login_google", actor_user_id=user.id, target_type="user",
+            target_id=user.id, ip_address=ip,
         )
         await self.session.commit()
         return create_access_token(user.id, self.settings)

@@ -41,7 +41,8 @@ V6_MAJOR = {"unsupported_claim", "conflicting_claim", "unverified_claim", "unans
 V6_MINOR = {"acknowledged_gap", "partial_claim", "duplicate_sentence", "section_too_long",
             "source_changed_since_evidence", "provenance_unknown"}
 # Phase 4.8 extension (agents.conflicts). v6 defines no evidence-conflict codes.
-EXT_MAJOR = {"one_sided_conflict", "undisclosed_conflict"}
+EXT_MAJOR = {"one_sided_conflict", "undisclosed_conflict",
+             "faq_style_headings", "insufficient_depth", "missing_summary"}
 EXT_MINOR = {"acknowledged_conflict"}
 # approval binding (reliability remediation): a revision bound to unknown or changed inputs
 EXT_CRITICAL = {"revision_binding_mismatch", "revision_binding_unknown"}

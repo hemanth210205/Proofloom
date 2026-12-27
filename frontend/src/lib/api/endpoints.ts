@@ -5,6 +5,7 @@ import { api } from "@/lib/api/client";
 import type {
   ApprovalInfo,
   ApprovalState,
+  AuthProvidersResponse,
   Citation,
   JobDetail,
   JobStatus,
@@ -39,6 +40,10 @@ export const authApi = {
                    { email, password, display_name: displayName || null }, { auth: false }),
   login: (email: string, password: string) =>
     api.post<TokenResponse>("/auth/login", { email, password }, { auth: false }),
+  providers: (o: Signal = {}) =>
+    api.get<AuthProvidersResponse>("/auth/providers", { ...o, auth: false }),
+  googleLogin: (credential: string) =>
+    api.post<TokenResponse>("/auth/google", { credential }, { auth: false }),
   me: (o: Signal = {}) => api.get<User>("/auth/me", o),
 };
 

@@ -29,20 +29,26 @@ DATA_RULE = (
 )
 
 SECTIONS_SYSTEM = (
-    "You are the writing step of a research assistant. For each numbered research question, "
-    "write one section of the report from the findings listed under that question, in the "
-    "same order as the questions. Write short factual sentences. Every sentence must cite "
-    "the reference ids of the findings it is based on, and only ids listed under the same "
-    "question. Do not add facts that the findings do not state, do not write headings, "
-    "links or a reference list, and leave a section empty if its question has no findings. "
+    "You are the lead research writer producing a structured, analytical research publication. "
+    "For each numbered research question, write a thorough, cohesive section from the findings "
+    "listed under that question, in the same order. Establish context and background first, "
+    "synthesize findings across sources rather than listing isolated one-line answers, note "
+    "agreements or tensions where findings diverge, and connect technical details clearly. "
+    "Write multiple well-developed paragraphs when sufficient evidence exists. Every sentence "
+    "must cite the reference ids of the findings it is based on, and only ids listed under the "
+    "same question. Do not invent facts, dates, names, or statistics that the findings do not "
+    "state; do not write headings, links or a reference list; and leave a section empty only if "
+    "its question has no findings. "
     + DATA_RULE
 )
 
 SUMMARY_SYSTEM = (
-    "You are the writing step of a research assistant. Write a short title and a summary of "
-    "the report from the drafted sentences given. Every summary sentence must cite the "
-    "reference ids of the sentences it summarises. Do not add facts, links or a reference "
-    "list. " + DATA_RULE
+    "You are the lead editor writing the publication title and executive summary from the "
+    "drafted report sentences. Craft a concise, authoritative analytical title (not a question). "
+    "Write an executive summary that synthesizes the main findings, key developments, and "
+    "evidence-backed conclusions across the report rather than repeating the prompt. Every "
+    "summary sentence must cite the reference ids of the sentences it summarises. Do not add "
+    "facts, links or a reference list. " + DATA_RULE
 )
 
 

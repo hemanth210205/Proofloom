@@ -22,7 +22,11 @@ from proofloom.research.store import (
     TaskNotFoundError,
     TaskNotRunnableError,
 )
-from proofloom.search.errors import SearchRateLimitedError, SearchUnavailableError
+from proofloom.search.errors import (
+    SearchProviderError,
+    SearchRateLimitedError,
+    SearchUnavailableError,
+)
 from proofloom.search.service import SearchService
 from proofloom.search.types import RawHit
 from proofloom.tools.fetcher import FetchFailure, FetchFailureReason, FetchResult
@@ -165,6 +169,21 @@ async def test_search_failure_fails_the_task_without_candidates() -> None:
     assert store.rows_for(task.id) == [] and fetcher.started == []
     assert [e["type"] for e in store.events_for(task.job_id)] == [ev.TASK_STARTED, ev.TASK_FAILED]
     assert store.tasks[task.id].error == {"reason": "search_rate_limited"}
+
+
+async def test_blocked_challenge_stops_queries_and_never_becomes_no_search_results() -> None:
+    store = FakeStore()
+    task = store.add_task(OWNER, QUESTION)
+    provider = ScriptedProvider([
+        SearchProviderError("blocked_challenge", status=202, retryable=False),
+        [RawHit(url(1))],
+    ])
+    pipeline, fetcher, _ = build(store, {}, provider=provider)
+    report = await pipeline.run(OWNER, task.id, queries=["q one", "q two"])
+    assert (report.status, report.reason) == (TaskStatus.FAILED, "search_blocked_challenge")
+    assert len(provider.calls) == 1
+    assert store.rows_for(task.id) == [] and fetcher.started == []
+    assert store.tasks[task.id].error == {"reason": "search_blocked_challenge"}
 
 
 async def test_partial_search_failure_uses_the_queries_that_worked() -> None:

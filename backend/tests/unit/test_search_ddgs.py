@@ -747,8 +747,9 @@ class RequestRecorder:
     the moment a request would be sent, and answers from a local fixture. Nothing is sent."""
 
     def __init__(self, status: int = 200, body: str = DDG_HTML,
+                 headers: dict[str, str] | None = None,
                  raises: BaseException | None = None) -> None:
-        self.status, self.body, self.raises = status, body, raises
+        self.status, self.body, self.headers, self.raises = status, body, headers or {}, raises
         self.calls: list[dict[str, Any]] = []
 
     def __call__(self, http_client: Any, method: str, url: str, **kwargs: Any) -> Any:
@@ -758,7 +759,8 @@ class RequestRecorder:
                            "data": kwargs.get("data"), "thread": threading.get_ident()})
         if self.raises is not None:
             raise self.raises
-        return SimpleNamespace(status_code=self.status, text=self.body, content=b"")
+        return SimpleNamespace(status_code=self.status, text=self.body,
+                               headers=self.headers, content=b"")
 
 
 @pytest.fixture
@@ -815,11 +817,80 @@ async def test_real_package_hardened_end_to_end(real_request: Any) -> None:
     assert response.hits[0].title == "Solar efficiency 2026"
 
 
-@pytest.mark.parametrize("status", [202, 403, 429, 500])
-async def test_real_non_200_is_an_ambiguous_empty_result(real_request: Any, status: int) -> None:
-    recorder = real_request(status=status)
+async def test_real_http_200_empty_is_genuine_empty_result(real_request: Any) -> None:
+    recorder = real_request(status=200, body="<html><body><div>No results</div></body></html>")
     assert await DdgsProvider(settings()).search("solar efficiency", max_results=5) == []
     assert len(recorder.calls) == 1
+
+
+@pytest.mark.parametrize("body", [
+    "",
+    "<html><body><div class='anomaly-modal'>Please complete the challenge</div></body></html>",
+])
+async def test_real_http_202_challenge_is_non_retryable_provider_error(
+    real_request: Any, body: str,
+) -> None:
+    recorder = real_request(status=202, body=body)
+    service = SearchService(DdgsProvider(settings()),
+                            settings(max_retries=2, retry_backoff_seconds=0.0),
+                            allowed_ports=[80, 443])
+    with pytest.raises(SearchProviderError) as info:
+        await service.search("solar efficiency")
+    await service.aclose()
+    assert info.value.reason == "blocked_challenge"
+    assert info.value.status == 202
+    assert not info.value.retryable
+    assert len(recorder.calls) == 1   # never hammers a blocked provider
+
+
+async def test_real_http_202_with_rate_limit_signal_is_retryable(real_request: Any) -> None:
+    recorder = real_request(status=202, body="", headers={"Retry-After": "5"})
+    service = SearchService(DdgsProvider(settings()),
+                            settings(max_retries=1, retry_backoff_seconds=0.0),
+                            allowed_ports=[80, 443])
+    with pytest.raises(SearchRateLimitedError) as info:
+        await service.search("solar efficiency")
+    await service.aclose()
+    assert info.value.reason == "rate_limited"
+    assert info.value.status == 202
+    assert info.value.retryable
+    assert len(recorder.calls) == 2
+
+
+async def test_real_http_429_is_retryable_rate_limit(real_request: Any) -> None:
+    recorder = real_request(status=429, body="Too many requests")
+    service = SearchService(DdgsProvider(settings()),
+                            settings(max_retries=2, retry_backoff_seconds=0.0),
+                            allowed_ports=[80, 443])
+    with pytest.raises(SearchRateLimitedError) as info:
+        await service.search("solar efficiency")
+    await service.aclose()
+    assert info.value.reason == "rate_limited" and info.value.status == 429
+    assert len(recorder.calls) == 3
+
+
+async def test_real_http_500_is_retryable_provider_error(real_request: Any) -> None:
+    recorder = real_request(status=500, body="Internal Server Error")
+    service = SearchService(DdgsProvider(settings()),
+                            settings(max_retries=1, retry_backoff_seconds=0.0),
+                            allowed_ports=[80, 443])
+    with pytest.raises(SearchProviderError) as info:
+        await service.search("solar efficiency")
+    await service.aclose()
+    assert info.value.reason == "http_5xx" and info.value.status == 500
+    assert info.value.retryable and len(recorder.calls) == 2
+
+
+async def test_real_http_403_is_non_retryable(real_request: Any) -> None:
+    recorder = real_request(status=403, body="Forbidden")
+    service = SearchService(DdgsProvider(settings()),
+                            settings(max_retries=2, retry_backoff_seconds=0.0),
+                            allowed_ports=[80, 443])
+    with pytest.raises(SearchProviderError) as info:
+        await service.search("solar efficiency")
+    await service.aclose()
+    assert info.value.reason == "http_forbidden" and info.value.status == 403
+    assert not info.value.retryable and len(recorder.calls) == 1
 
 
 async def test_real_timeout_and_transport_errors_are_mapped(real_request: Any) -> None:

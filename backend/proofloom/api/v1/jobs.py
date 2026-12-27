@@ -172,9 +172,11 @@ async def job_tasks(job_id: uuid.UUID, user: CurrentUser, jobs: JobServiceDep,
         out = []
         for t in tasks:
             links = await TaskSourceRepository(session).list_for_task(t.id)
+            error_reason = t.error.get("reason") if isinstance(t.error, dict) else None
             out.append(TaskInfo(
                 id=t.id, question_key=t.question_key, question=t.question,
                 iteration=t.iteration, status=t.status.value,
+                error_reason=error_reason if isinstance(error_reason, str) else None,
                 sources=[TaskSourceInfo(url=s.url, status=s.status.value, reason=s.reason,
                                         search_rank=s.search_rank,
                                         evidence_count=getattr(s, "evidence_count", None))

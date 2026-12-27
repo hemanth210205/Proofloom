@@ -109,6 +109,7 @@ class TaskInfo(BaseModel):
     question: str
     iteration: int
     status: str
+    error_reason: str | None = None
     sources: list[TaskSourceInfo]
 
 

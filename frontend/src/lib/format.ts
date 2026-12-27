@@ -55,3 +55,40 @@ export function humanize(code: string | null | undefined): string {
 export function normaliseTopic(topic: string): string {
   return topic.replace(/\s+/g, " ").trim();
 }
+
+const TRAILING_FILLER = /\b(?:a|an|and|as|at|by|for|from|in|into|of|on|or|the|to|with)$/i;
+
+/** Derive a concise, single-line title from a verbose research topic for table/list views. */
+export function shortTopicTitle(topic: string, maxLength = 48): string {
+  const clean = normaliseTopic(topic);
+  if (clean.length <= maxLength) return clean;
+
+  // Prefer the title before a colon, spaced dash, or sentence boundary.
+  const titleMatch = clean.match(/^(.+?)(?::|\s+[—–-]\s+|[.?!;]\s+)/);
+  const beforeDelimiter = titleMatch?.[1]?.trim();
+  if (beforeDelimiter && beforeDelimiter.length >= 6 && beforeDelimiter.length <= maxLength) {
+    return beforeDelimiter;
+  }
+
+  // Otherwise break cleanly before a descriptive trailing clause.
+  const clauseRegex = /,\s+|\s+(?:for|in|on|about|regarding|including|covering|focusing|with|across|that|which)\s+/gi;
+  let bestClauseEnd = -1;
+  for (const match of clean.matchAll(clauseRegex)) {
+    const idx = match.index ?? -1;
+    if (idx >= 18 && idx <= maxLength) bestClauseEnd = idx;
+  }
+  if (bestClauseEnd !== -1) {
+    return clean.slice(0, bestClauseEnd).replace(/[,:;—–-]+$/, "").trim();
+  }
+
+  // Fallback: cut on a word boundary and strip dangling punctuation/connectors.
+  const window = clean.slice(0, maxLength);
+  const lastSpace = window.lastIndexOf(" ");
+  let cut = (lastSpace >= 16 ? window.slice(0, lastSpace) : window).replace(/[,:;—–-]+$/, "").trim();
+  while (TRAILING_FILLER.test(cut)) {
+    const prev = cut.replace(/\s+\S+$/, "").replace(/[,:;—–-]+$/, "").trim();
+    if (prev.length < 12) break;
+    cut = prev;
+  }
+  return `${cut}…`;
+}

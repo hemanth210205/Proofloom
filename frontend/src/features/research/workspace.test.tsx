@@ -89,6 +89,26 @@ describe("research workspace", () => {
                                                                       { name: /cancel research/i }));
     await waitFor(() => expect(cancelled).toBe(1));
   });
+
+  it("shows a meaningful failure reason on failed tasks with zero sources", async () => {
+    signIn();
+    mockApi({
+      "GET /jobs/j1": () => ({ body: job({ status: "failed" }) }),
+      "GET /jobs/j1/status": () => ({ body: status({ status: "failed",
+        tasks: { pending: 0, running: 0, completed: 0, failed: 1, skipped: 0 } }) }),
+      "GET /jobs/j1/tasks": () => ({ body: [{
+        id: "t1", question_key: "q1", question: "How many heat pumps?", iteration: 1,
+        status: "failed", error_reason: "search_blocked_challenge", sources: [],
+      }] }),
+      "GET /jobs/j1/events": () => sse([], "failed"),
+    });
+    renderApp(<ResearchPage />, { route: "/research/j1", path: "/research/:jobId" });
+    const btn = await screen.findByRole("button", { name: /How many heat pumps\?/i });
+    expect(btn).toHaveTextContent("Search blocked challenge");
+    await userEvent.click(btn);
+    expect(screen.getByText("Search provider blocked or challenged the request.")).toBeInTheDocument();
+    expect(screen.queryByText("No sources recorded yet.")).not.toBeInTheDocument();
+  });
 });
 
 describe("new research", () => {
@@ -135,7 +155,7 @@ describe("dashboard", () => {
         total: 1, limit: 100, offset: 0 } }),
     });
     renderApp(<DashboardPage />);
-    expect(await screen.findByText("Welcome back, Ada")).toBeInTheDocument();
+    expect(await screen.findByText("Your Research Workspace")).toBeInTheDocument();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("Plan pending")).toBeInTheDocument();
     expect(within(table).getByText("Awaiting approval")).toBeInTheDocument();

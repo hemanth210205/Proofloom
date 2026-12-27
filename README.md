@@ -25,6 +25,7 @@ Everything runs locally through [Ollama](https://ollama.com): no paid API is req
 - [API](#api)
 - [Further documentation](#further-documentation)
 - [Project status and limitations](#project-status-and-limitations)
+- [License](#license)
 - [Author](#author)
 
 ---
@@ -308,6 +309,10 @@ Known limitations:
 - There is no automatic revision loop yet: a report that needs revision is not rewritten
   automatically.
 - No logout revocation (stateless JWTs), no token refresh, no projects or search API.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
 
 ## Author
 

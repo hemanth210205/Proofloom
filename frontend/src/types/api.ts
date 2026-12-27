@@ -33,6 +33,10 @@ export interface TokenResponse {
   expires_at: IsoDate;
 }
 
+export interface AuthProvidersResponse {
+  google_client_id: string | null;
+}
+
 // ---------------------------------------------------------------- jobs
 
 export type JobStatus =
@@ -123,6 +127,7 @@ export interface TaskInfo {
   question: string;
   iteration: number;
   status: string;
+  error_reason?: string | null;
   sources: TaskSourceInfo[];
 }
 

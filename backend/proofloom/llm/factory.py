@@ -15,7 +15,16 @@ def _ollama(settings: LLMSettings) -> LLMProvider:
     return OllamaProvider(settings)
 
 
-PROVIDERS: dict[str, Callable[[LLMSettings], LLMProvider]] = {"ollama": _ollama}
+def _gemini(settings: LLMSettings) -> LLMProvider:
+    from proofloom.llm.gemini import GeminiProvider
+
+    return GeminiProvider(settings)
+
+
+PROVIDERS: dict[str, Callable[[LLMSettings], LLMProvider]] = {
+    "ollama": _ollama,
+    "gemini": _gemini,
+}
 
 
 def create_provider(settings: LLMSettings) -> LLMProvider:

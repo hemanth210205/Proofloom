@@ -47,6 +47,16 @@ class TokenResponse(BaseModel):
     expires_at: datetime
 
 
+class GoogleAuthRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    credential: str = Field(min_length=1, max_length=8192)
+
+
+class AuthProvidersResponse(BaseModel):
+    google_client_id: str | None = None
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

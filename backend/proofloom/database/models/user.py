@@ -16,7 +16,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # Stored lower-cased by the service layer; uniqueness enforced here.
     email: Mapped[str] = mapped_column(sa.String(320), nullable=False, unique=True)
-    password_hash: Mapped[str] = mapped_column(sa.String(255), nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    google_sub: Mapped[str | None] = mapped_column(sa.String(255), unique=True, nullable=True)
     display_name: Mapped[str | None] = mapped_column(sa.String(120))
     is_active: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, default=True, server_default=sa.true()

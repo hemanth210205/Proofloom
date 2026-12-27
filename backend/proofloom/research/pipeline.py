@@ -219,6 +219,8 @@ class TaskAcquisition:
                     except SearchError as exc:
                         failed += 1
                         last_reason = exc.reason
+                        if exc.reason == "blocked_challenge":
+                            break
         except TimeoutError:
             return TASK_DEADLINE
         if not responses:

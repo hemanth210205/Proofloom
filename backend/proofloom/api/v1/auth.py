@@ -3,7 +3,14 @@ from __future__ import annotations
 from fastapi import APIRouter, Request, status
 
 from proofloom.api.deps import AuthServiceDep, CurrentUser, client_ip
-from proofloom.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from proofloom.schemas.auth import (
+    AuthProvidersResponse,
+    GoogleAuthRequest,
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
 from proofloom.schemas.common import ERROR_RESPONSES
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=ERROR_RESPONSES)
@@ -21,6 +28,19 @@ async def register(body: RegisterRequest, request: Request, auth: AuthServiceDep
 @router.post("/login", response_model=TokenResponse)
 async def login(body: LoginRequest, request: Request, auth: AuthServiceDep) -> TokenResponse:
     token = await auth.login(email=body.email, password=body.password, ip=client_ip(request))
+    return TokenResponse(access_token=token.token, expires_at=token.expires_at)
+
+
+@router.get("/providers", response_model=AuthProvidersResponse)
+async def providers(auth: AuthServiceDep) -> AuthProvidersResponse:
+    return AuthProvidersResponse(google_client_id=auth.settings.google_client_id)
+
+
+@router.post("/google", response_model=TokenResponse)
+async def google_login(
+    body: GoogleAuthRequest, request: Request, auth: AuthServiceDep
+) -> TokenResponse:
+    token = await auth.login_with_google(credential=body.credential, ip=client_ip(request))
     return TokenResponse(access_token=token.token, expires_at=token.expires_at)
 
 

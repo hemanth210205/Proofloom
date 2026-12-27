@@ -22,8 +22,9 @@ describe("authentication", () => {
     await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
     expect(await screen.findByTestId("elsewhere")).toBeInTheDocument();
     expect(sessionStore.token()).toBe("jwt-123");
-    expect(api.calls[0]!.body).toEqual({ email: "ada@example.com", password: "correct horse" });
-    expect(api.calls[0]!.headers.Authorization).toBeUndefined();
+    const loginCall = api.calls.find((c) => c.url === "/auth/login")!;
+    expect(loginCall.body).toEqual({ email: "ada@example.com", password: "correct horse" });
+    expect(loginCall.headers.Authorization).toBeUndefined();
     expect(JSON.stringify(api.calls)).not.toContain("jwt-123");   // never sent back in a URL
   });
 
@@ -53,14 +54,15 @@ describe("authentication", () => {
     await userEvent.type(screen.getByLabelText("Confirm password"), "short");
     await userEvent.click(screen.getByRole("button", { name: /create account/i }));
     expect(screen.getByText("Use 8 to 128 characters.")).toBeInTheDocument();
-    expect(api.calls).toHaveLength(0);
+    expect(api.calls.filter((c) => c.url !== "/auth/providers")).toHaveLength(0);
     await userEvent.clear(screen.getByLabelText("Password"));
     await userEvent.type(screen.getByLabelText("Password"), "correct horse");
     await userEvent.clear(screen.getByLabelText("Confirm password"));
     await userEvent.type(screen.getByLabelText("Confirm password"), "correct horse");
     await userEvent.click(screen.getByRole("button", { name: /create account/i }));
     expect(await screen.findByTestId("elsewhere")).toBeInTheDocument();
-    expect(api.calls.map((c) => c.url)).toEqual(["/auth/register", "/auth/login"]);
+    expect(api.calls.filter((c) => c.url !== "/auth/providers").map((c) => c.url))
+      .toEqual(["/auth/register", "/auth/login"]);
   });
 
   it("protects routes and redirects to login without a session", () => {
@@ -76,5 +78,40 @@ describe("authentication", () => {
     sessionStore.reload();
     expect(sessionStore.get()).toBeNull();
     expect(localStorage.getItem("proofloom.session")).toBeNull();
+  });
+
+  it("signs in with Google when a Google Client ID is configured", async () => {
+    let gsiCallback: ((res: { credential?: string }) => void) | undefined;
+    window.google = {
+      accounts: {
+        id: {
+          initialize: ({ callback }) => { gsiCallback = callback; },
+          renderButton: (el) => {
+            const btn = document.createElement("button");
+            btn.textContent = "Continue with Google";
+            btn.type = "button";
+            btn.onclick = () => gsiCallback?.({ credential: "google-id-token" });
+            el.appendChild(btn);
+          },
+        },
+      },
+    };
+    try {
+      const api = mockApi({
+        "GET /auth/providers": () => ({ body: { google_client_id: "client-123" } }),
+        "POST /auth/google": () => ({
+          body: { access_token: "g-jwt", expires_at: new Date(Date.now() + 3600_000).toISOString() },
+        }),
+      });
+      renderApp(<LoginPage />, { route: "/login", path: "/login" });
+      const btn = await screen.findByRole("button", { name: /continue with google/i });
+      await userEvent.click(btn);
+      expect(await screen.findByTestId("elsewhere")).toBeInTheDocument();
+      expect(sessionStore.get()?.token).toBe("g-jwt");
+      const googleCall = api.calls.find((c) => c.url === "/auth/google");
+      expect(googleCall?.body).toEqual({ credential: "google-id-token" });
+    } finally {
+      delete window.google;
+    }
   });
 });

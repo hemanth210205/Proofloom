@@ -52,5 +52,15 @@ services:
         condition: service_healthy
     mem_limit: 768m
 
+  searxng:
+    profiles: ["searxng"]
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    mem_limit: 512m
+
 volumes:
   pgdata:
