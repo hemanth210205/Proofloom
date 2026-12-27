@@ -15,8 +15,8 @@ const DOT_COLOR: Record<Tone, string> = {
 
 const TEXT_COLOR: Record<Tone, string> = {
   neutral: "text-muted",
-  accent: "text-accent-strong",
-  ok: "text-ink-soft",
+  accent: "text-ink",
+  ok: "text-ok",
   warn: "text-warn",
   bad: "text-bad",
   info: "text-info",

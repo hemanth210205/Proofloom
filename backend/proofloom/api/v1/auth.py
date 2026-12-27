@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import sqlalchemy as sa
 from fastapi import APIRouter, Request, status
 
-from proofloom.api.deps import AuthServiceDep, CurrentUser, client_ip
+from proofloom.api.deps import AuthServiceDep, CurrentUser, SessionDep, SettingsDep, client_ip
+from proofloom.core.byok import decrypt_secret, encrypt_secret, mask_key
+from proofloom.database.models.user import User
 from proofloom.schemas.auth import (
     AuthProvidersResponse,
     GoogleAuthRequest,
+    LlmKeyRequest,
+    LlmKeyStatusResponse,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
@@ -47,3 +52,54 @@ async def google_login(
 @router.get("/me", response_model=UserResponse)
 async def me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)
+
+
+def _key_status(user: User, settings: SettingsDep) -> LlmKeyStatusResponse:
+    if not user.gemini_api_key_encrypted:
+        return LlmKeyStatusResponse(configured=False)
+    plaintext = decrypt_secret(user.gemini_api_key_encrypted, settings)
+    if not plaintext:
+        return LlmKeyStatusResponse(configured=False)
+    return LlmKeyStatusResponse(
+        configured=True,
+        provider="gemini",
+        model=user.llm_chat_model or "gemini-3.5-flash-lite",
+        key_hint=mask_key(plaintext),
+    )
+
+
+@router.get("/llm-key", response_model=LlmKeyStatusResponse)
+async def get_llm_key(user: CurrentUser, settings: SettingsDep) -> LlmKeyStatusResponse:
+    return _key_status(user, settings)
+
+
+@router.put("/llm-key", response_model=LlmKeyStatusResponse)
+async def set_llm_key(
+    body: LlmKeyRequest,
+    user: CurrentUser,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> LlmKeyStatusResponse:
+    encrypted = encrypt_secret(body.api_key, settings)
+    await session.execute(
+        sa.update(User)
+        .where(User.id == user.id)
+        .values(gemini_api_key_encrypted=encrypted, llm_chat_model=body.model)
+    )
+    await session.commit()
+    return LlmKeyStatusResponse(
+        configured=True,
+        provider="gemini",
+        model=body.model,
+        key_hint=mask_key(body.api_key),
+    )
+
+
+@router.delete("/llm-key", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_llm_key(user: CurrentUser, session: SessionDep) -> None:
+    await session.execute(
+        sa.update(User)
+        .where(User.id == user.id)
+        .values(gemini_api_key_encrypted=None, llm_chat_model=None)
+    )
+    await session.commit()

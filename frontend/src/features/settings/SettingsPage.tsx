@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 
 import { usePageCrumbs } from "@/components/layout/pageContext";
-import { Button, ErrorState, Skeleton } from "@/components/ui/primitives";
+import { Button, ErrorState, Panel, Skeleton } from "@/components/ui/primitives";
 import { useMe } from "@/hooks/queries";
 import { API_BASE } from "@/lib/api/client";
 import { formatDate, relativeTime } from "@/lib/format";
@@ -15,17 +15,16 @@ export default function SettingsPage() {
   const qc = useQueryClient();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-10 px-5 py-9 md:px-10">
-      <header className="border-b border-line pb-6">
+    <div className="mx-auto max-w-2xl space-y-6 px-5 py-9 md:px-10">
+      <header>
         <p className="label">Preferences</p>
-        <h1 className="mt-2 font-serif text-[28px] font-medium tracking-[-0.02em] text-ink md:text-[32px]">
+        <h1 className="mt-2 font-serif text-[32px] font-medium tracking-[-0.025em] text-ink">
           Settings
         </h1>
       </header>
 
-      <section className="space-y-4">
-        <h2 className="label border-b border-line pb-2.5">Account</h2>
-        {me.isLoading && <Skeleton className="h-20 w-full" />}
+      <Panel title="Account">
+        {me.isLoading && <Skeleton className="h-20 w-full rounded-xl" />}
         {me.isError && <ErrorState error={me.error} onRetry={() => void me.refetch()} />}
         {me.data && (
           <dl className="grid grid-cols-[140px_1fr] gap-y-3 text-[14px]">
@@ -39,10 +38,9 @@ export default function SettingsPage() {
             <dd className="text-ink-soft">{formatDate(me.data.last_login_at)}</dd>
           </dl>
         )}
-      </section>
+      </Panel>
 
-      <section className="space-y-4">
-        <h2 className="label border-b border-line pb-2.5">Session</h2>
+      <Panel title="Session">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[14px] leading-relaxed text-ink-soft">
             Signed in on this device. The session expires {session ? relativeTime(session.expiresAt) : "—"}.
@@ -61,10 +59,9 @@ export default function SettingsPage() {
             Sign out
           </Button>
         </div>
-      </section>
+      </Panel>
 
-      <section className="space-y-4">
-        <h2 className="label border-b border-line pb-2.5">Connection</h2>
+      <Panel title="Connection">
         <dl className="grid grid-cols-[140px_1fr] gap-y-3 text-[14px]">
           <dt className="text-muted">API</dt>
           <dd className="font-mono text-xs text-ink-soft">{API_BASE}</dd>
@@ -73,7 +70,7 @@ export default function SettingsPage() {
             Server-Sent Events, resumed with the last event id after a reconnect.
           </dd>
         </dl>
-      </section>
+      </Panel>
     </div>
   );
 }

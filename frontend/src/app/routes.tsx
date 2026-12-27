@@ -14,6 +14,7 @@ const NewResearchPage = lazy(() => import("@/features/research/NewResearchPage")
 const ResearchPage = lazy(() => import("@/features/research/ResearchPage"));
 const ReportsPage = lazy(() => import("@/features/reports/ReportsPage"));
 const ReportPage = lazy(() => import("@/features/reports/ReportPage"));
+const ApiKeyPage = lazy(() => import("@/features/settings/ApiKeyPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 
 function page(node: React.ReactNode) {
@@ -60,6 +61,7 @@ export function makeRouter() {
         { path: "/research/:jobId", element: page(<ResearchPage />) },
         { path: "/reports", element: page(<ReportsPage />) },
         { path: "/reports/:reportId", element: page(<ReportPage />) },
+        { path: "/api-key", element: page(<ApiKeyPage />) },
         { path: "/settings", element: page(<SettingsPage />) },
         { path: "*", element: <Navigate to="/" replace /> },
       ],

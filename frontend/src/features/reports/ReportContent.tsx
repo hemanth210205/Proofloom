@@ -164,22 +164,22 @@ export function ReportContent({ revision, citations, active, onCite }: {
           <h2 id="h-matrix" className="!mt-0 border-b border-line pb-2">Comparative evidence matrix</h2>
 
           {/* Real proportional verification chart (Figure 1) */}
-          <figure className="my-5 rounded-lg border border-line bg-surface p-4">
+          <figure className="my-5 rounded-[16px] border border-line bg-surface p-5 shadow-panel">
             <svg viewBox="0 0 520 120" className="h-auto w-full max-w-xl" role="img" aria-label="Claim verification distribution">
               {[
-                { label: "Supported", count: stats.supported, color: "#4fb286" },
-                { label: "Partial", count: stats.partial, color: "#d9a441" },
-                { label: "Conflicting", count: stats.conflicting, color: "#e0605a" },
-                { label: "Unverified", count: stats.unverified + stats.unsupported, color: "#6c675f" },
+                { label: "Supported", count: stats.supported, color: "#1f6e4c" },
+                { label: "Partial", count: stats.partial, color: "#b58428" },
+                { label: "Conflicting", count: stats.conflicting, color: "#b43c37" },
+                { label: "Unverified", count: stats.unverified + stats.unsupported, color: "#969086" },
               ].map((b, idx) => {
                 const y = 8 + idx * 28;
                 const w = Math.round((b.count / Math.max(1, stats.totalClaims)) * 310);
                 return (
                   <g key={b.label}>
-                    <text x="0" y={y + 12} fontSize="11" fill="#938d83">{b.label}</text>
-                    <rect x="92" y={y} width="310" height="14" rx="2" fill="#16161a" />
-                    <rect x="92" y={y} width={w} height="14" rx="2" fill={b.color} />
-                    <text x="414" y={y + 12} fontSize="11" fill="#f0ece4" fontFamily="JetBrains Mono, monospace">
+                    <text x="0" y={y + 12} fontSize="11" fill="#444039">{b.label}</text>
+                    <rect x="92" y={y} width="310" height="14" rx="3" fill="#ece9e1" />
+                    <rect x="92" y={y} width={w} height="14" rx="3" fill={b.color} />
+                    <text x="414" y={y + 12} fontSize="11" fill="#181613" fontFamily="JetBrains Mono, monospace">
                       {b.count} ({Math.round((b.count / Math.max(1, stats.totalClaims)) * 100)}%)
                     </text>
                   </g>

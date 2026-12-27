@@ -11,6 +11,7 @@ import type {
   JobStatus,
   JobStatusResponse,
   JobSummary,
+  LlmKeyStatus,
   Page,
   PlanDecisionResponse,
   PlanResponse,
@@ -44,6 +45,10 @@ export const authApi = {
     api.get<AuthProvidersResponse>("/auth/providers", { ...o, auth: false }),
   googleLogin: (credential: string) =>
     api.post<TokenResponse>("/auth/google", { credential }, { auth: false }),
+  getLlmKey: (o: Signal = {}) => api.get<LlmKeyStatus>("/auth/llm-key", o),
+  saveLlmKey: (apiKey: string, model: string) =>
+    api.put<LlmKeyStatus>("/auth/llm-key", { api_key: apiKey, model }),
+  deleteLlmKey: () => api.del<void>("/auth/llm-key"),
   me: (o: Signal = {}) => api.get<User>("/auth/me", o),
 };
 

@@ -55,15 +55,15 @@ export function JobsTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[740px] text-left">
+      <table className="w-full min-w-[700px] text-left">
         <thead>
-          <tr className="border-b border-line font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-            <th scope="col" className="py-3 pr-4 font-medium">Research topic</th>
-            <th scope="col" className="px-4 py-3 font-medium">Status</th>
-            <th scope="col" className="px-4 py-3 font-medium">Stage</th>
-            <th scope="col" className="px-4 py-3 font-medium">Approval</th>
-            <th scope="col" className="px-4 py-3 font-medium">Updated</th>
-            <th scope="col" className="py-3 pl-4 text-right font-medium">
+          <tr className="border-b border-line text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+            <th scope="col" className="py-3 pr-4">Topic</th>
+            <th scope="col" className="px-4 py-3">Status</th>
+            <th scope="col" className="px-4 py-3">Stage</th>
+            <th scope="col" className="px-4 py-3">Approval</th>
+            <th scope="col" className="px-4 py-3">Updated</th>
+            <th scope="col" className="py-3 pl-4 text-right">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -76,14 +76,14 @@ export function JobsTable({
               <tr
                 key={job.id}
                 onClick={() => navigate(`/research/${job.id}`)}
-                className="group cursor-pointer transition-colors hover:bg-surface"
+                className="group cursor-pointer transition-colors hover:bg-overlay"
               >
                 <td className="max-w-[360px] py-4 pr-4">
                   <Link
                     to={`/research/${job.id}`}
                     title={job.topic}
                     onClick={(e) => e.stopPropagation()}
-                    className="block truncate text-[14.5px] font-medium text-ink transition-colors group-hover:text-accent-strong"
+                    className="block truncate font-serif text-[16px] font-medium text-ink transition-colors group-hover:underline"
                   >
                     {shortTopicTitle(job.topic)}
                   </Link>

@@ -1,16 +1,16 @@
 export function LogoMark({ className = "size-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="6" fill="var(--color-raised)" stroke="var(--color-line-strong)" />
+      <rect width="32" height="32" rx="8" fill="var(--color-ink)" />
       <path
-        d="M10 23V9h6.5a5 5 0 0 1 0 10H10"
+        d="M10.5 22.5V9.5h6a4.5 4.5 0 0 1 0 9h-6"
         fill="none"
-        stroke="var(--color-ink)"
+        stroke="var(--color-surface)"
         strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M19.5 23h3" stroke="var(--color-accent)" strokeWidth="2.1" strokeLinecap="round" />
+      <circle cx="21" cy="22" r="1.6" fill="var(--color-surface)" />
     </svg>
   );
 }
@@ -21,8 +21,12 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       <LogoMark />
       {!compact && (
         <span className="leading-none">
-          <span className="block text-[13px] font-medium tracking-[0.01em] text-ink">Proof-Loom</span>
-          <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.2em] text-muted">Studio</span>
+          <span className="block font-serif text-[18px] font-medium tracking-[-0.02em] text-ink">
+            proof-loom
+          </span>
+          <span className="mt-0.5 block text-[10px] tracking-[0.04em] text-muted">
+            research workspace
+          </span>
         </span>
       )}
     </span>

@@ -66,3 +66,22 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
     last_login_at: datetime | None
+
+
+class LlmKeyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    api_key: str = Field(min_length=10, max_length=512)
+    model: str = Field(default="gemini-3.5-flash-lite", min_length=3, max_length=120)
+
+    @field_validator("api_key", "model")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        return v.strip()
+
+
+class LlmKeyStatusResponse(BaseModel):
+    configured: bool
+    provider: Literal["gemini"] | None = None
+    model: str | None = None
+    key_hint: str | None = None

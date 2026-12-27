@@ -310,7 +310,11 @@ class JobRunner:
         from proofloom.agents.driver import DriverDeps, DriverResult, SqlApprovalStore, run_job
         result: DriverResult
         try:
-            async with self.agents_factory() as agents:
+            try:
+                cm = self.agents_factory(owner_id)  # type: ignore[call-arg]
+            except TypeError:
+                cm = self.agents_factory()
+            async with cm as agents:
                 result = await run_job(owner_id, job_id, deps=DriverDeps(
                     agents, SqlApprovalStore(self.session_factory)), auto_approve=False)
         except asyncio.CancelledError:
@@ -366,12 +370,17 @@ class JobRunner:
 
 
 def live_agents_factory(app_state: Any) -> AgentsFactory:
-    """The real agents over the real stores, as the dev CLI's ``run-job`` wires them: the
-    app's LLM service, a search service and an SSRF-safe fetcher per run."""
+    """The real agents over the real stores, resolving a per-user BYOK Gemini LLM service
+    when the job owner has saved their own API key (falling back to ``app_state.llm``)."""
 
     @asynccontextmanager
-    async def factory() -> AsyncIterator[Any]:
+    async def factory(owner_id: uuid.UUID | None = None) -> AsyncIterator[Any]:
+        from pydantic import SecretStr
+
         from proofloom.agents.driver import LiveAgents
+        from proofloom.core.byok import decrypt_secret
+        from proofloom.database.models.user import User
+        from proofloom.llm.factory import create_llm_service
         from proofloom.research.pipeline import TaskAcquisition
         from proofloom.research.sql_store import SqlAcquisitionStore
         from proofloom.search.factory import build_search_service
@@ -379,6 +388,32 @@ def live_agents_factory(app_state: Any) -> AgentsFactory:
 
         settings = app_state.settings
         session_factory = app_state.db.session_factory
+        llm = app_state.llm
+        user_llm = None
+
+        if owner_id is not None:
+            async with session_factory() as session:
+                row = (
+                    await session.execute(
+                        sa.select(User.gemini_api_key_encrypted, User.llm_chat_model).where(
+                            User.id == owner_id
+                        )
+                    )
+                ).one_or_none()
+            if row is not None and row[0]:
+                api_key = decrypt_secret(row[0], settings)
+                if api_key:
+                    llm_cfg = settings.llm.model_copy(
+                        update={
+                            "provider": "gemini",
+                            "api_key": SecretStr(api_key),
+                            "chat_model": row[1] or "gemini-3.5-flash-lite",
+                        }
+                    )
+                    user_settings = settings.model_copy(update={"llm": llm_cfg})
+                    user_llm = create_llm_service(user_settings)
+                    llm = user_llm
+
         search = build_search_service(settings)
         try:
             async with SafeFetcher(settings.fetch) as fetcher:
@@ -386,9 +421,11 @@ def live_agents_factory(app_state: Any) -> AgentsFactory:
                     SqlAcquisitionStore(session_factory), search, fetcher,
                     fetch=settings.fetch, evidence=settings.evidence, limits=settings.limits)
                 yield LiveAgents(session_factory=session_factory, settings=settings,
-                                 llm=app_state.llm, acquisition=acquisition)
+                                 llm=llm, acquisition=acquisition)
         finally:
             await search.aclose()
+            if user_llm is not None:
+                await user_llm.aclose()
 
     return factory
 

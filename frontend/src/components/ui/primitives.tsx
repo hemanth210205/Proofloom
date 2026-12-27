@@ -72,15 +72,15 @@ export function Panel({ title, actions, children, className, bodyClassName, id }
   bodyClassName?: string; id?: string;
 }) {
   return (
-    <section id={id} className={cx("rounded-lg border border-line bg-surface shadow-panel",
+    <section id={id} className={cx("rounded-[20px] border border-line bg-surface shadow-panel",
                                    className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+        <header className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-3.5">
           {typeof title === "string" ? <h2 className="label">{title}</h2> : title}
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={cx("p-4", bodyClassName)}>{children}</div>
+      <div className={cx("p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -162,8 +162,8 @@ export function Field({ label, hint, error, htmlFor, children, counter }: {
 }
 
 const inputClass = cx(
-  "w-full rounded-md border border-line bg-canvas px-3 text-sm text-ink placeholder:text-faint",
-  "transition-colors focus:border-accent focus:outline-none focus-visible:outline-none",
+  "w-full rounded-xl border border-line bg-overlay px-3.5 text-sm text-ink placeholder:text-faint",
+  "transition-colors focus:border-ink/50 focus:outline-none focus-visible:outline-none",
   "aria-[invalid=true]:border-bad");
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(

@@ -19,6 +19,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
     google_sub: Mapped[str | None] = mapped_column(sa.String(255), unique=True, nullable=True)
     display_name: Mapped[str | None] = mapped_column(sa.String(120))
+    gemini_api_key_encrypted: Mapped[str | None] = mapped_column(sa.Text(), nullable=True)
+    llm_chat_model: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
     is_active: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, default=True, server_default=sa.true()
     )

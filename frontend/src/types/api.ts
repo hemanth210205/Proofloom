@@ -37,6 +37,13 @@ export interface AuthProvidersResponse {
   google_client_id: string | null;
 }
 
+export interface LlmKeyStatus {
+  configured: boolean;
+  provider: "gemini" | null;
+  model: string | null;
+  key_hint: string | null;
+}
+
 // ---------------------------------------------------------------- jobs
 
 export type JobStatus =

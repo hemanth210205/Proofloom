@@ -98,6 +98,9 @@ export const api = {
   get: <T>(path: string, options?: RequestOptions) => request<T>("GET", path, options),
   post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>("POST", path, { ...options, body: body ?? {} }),
+  put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>("PUT", path, { ...options, body: body ?? {} }),
+  del: <T>(path: string, options?: RequestOptions) => request<T>("DELETE", path, options),
 };
 
 /** A short, human message for any error (never a stack trace). */
